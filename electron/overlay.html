@@ -1,0 +1,214 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline';" />
+  <style>
+    * { box-sizing: border-box; }
+    html, body {
+      margin: 0;
+      padding: 0;
+      background: transparent;
+      font-family: "PingFang SC", "Microsoft YaHei UI", "Segoe UI", sans-serif;
+      overflow: hidden;
+    }
+
+    .frame {
+      margin: 12px;
+      padding: 20px 22px 18px;
+      border-radius: 20px;
+      background: rgba(15, 21, 30, 0.96);
+      border: 1.5px solid rgba(224, 166, 59, 0.45);
+      box-shadow: 0 18px 42px rgba(0, 0, 0, 0.65);
+      color: #e8eef5;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    h2 {
+      margin: 0;
+      font-size: 17px;
+      color: #f6c46a;
+    }
+
+    .sub {
+      margin: 0;
+      font-size: 12.5px;
+      color: #95a5b8;
+      line-height: 1.45;
+    }
+
+    .park-row {
+      display: flex;
+      gap: 8px;
+      padding: 5px 6px 5px 12px;
+      border-radius: 11px;
+      background: rgba(255, 255, 255, 0.05);
+      border: 1px solid rgba(255, 255, 255, 0.1);
+    }
+
+    .park-row input {
+      flex: 1;
+      min-width: 0;
+      background: transparent;
+      border: none;
+      outline: none;
+      color: #eef4fb;
+      font-family: inherit;
+      font-size: 12.5px;
+    }
+
+    .park-btn {
+      padding: 6px 12px;
+      border-radius: 8px;
+      border: none;
+      background: rgba(91, 164, 255, 0.22);
+      color: #a9d0ff;
+      font-family: inherit;
+      font-size: 11.5px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+
+    .back-btn {
+      width: 100%;
+      padding: 12px;
+      border-radius: 12px;
+      border: none;
+      background: #2d9b66;
+      color: #fff;
+      font-family: inherit;
+      font-size: 13.5px;
+      font-weight: 700;
+      cursor: pointer;
+      transition: background 0.15s ease;
+    }
+
+    .back-btn:hover { background: #36b377; }
+
+    .row-2 {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+    }
+
+    .zone-btn {
+      padding: 10px;
+      border-radius: 10px;
+      border: 1px solid rgba(91, 164, 255, 0.3);
+      background: rgba(91, 164, 255, 0.14);
+      color: #8cc7ff;
+      font-family: inherit;
+      font-size: 12.5px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+
+    .pass-btn {
+      padding: 10px;
+      border-radius: 10px;
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      background: rgba(255, 255, 255, 0.04);
+      color: #8b98a9;
+      font-family: inherit;
+      font-size: 12px;
+      cursor: pointer;
+    }
+
+    .pass-btn:disabled { cursor: default; opacity: 0.7; }
+    .pass-btn.ready { color: #f6c46a; border-color: rgba(224, 166, 59, 0.45); }
+
+    .tip {
+      margin: 0;
+      font-size: 11px;
+      color: #6d7d90;
+      text-align: center;
+    }
+  </style>
+</head>
+<body>
+  <div class="frame">
+    <h2 id="titleText">检测到手痒切到了【分心窗口】</h2>
+    <p class="sub" id="subText">先停 5 秒感受一下冲动，决定是回去继续，还是先去发呆降降速。</p>
+
+    <form class="park-row" id="parkForm">
+      <input type="text" id="noteInput" maxlength="100" placeholder="想回谁消息或查什么？先敲在这里，别直接打开..." autocomplete="off" />
+      <button type="submit" class="park-btn">暂存并返回</button>
+    </form>
+
+    <button class="back-btn" id="backBtn">← 拉我回刚才的界面（成功抵御 +1）</button>
+
+    <div class="row-2">
+      <button class="zone-btn" id="zoneBtn">🌿 去风景发呆降降速</button>
+      <button class="pass-btn" id="passBtn" disabled>等待 5 秒后可放行...</button>
+    </div>
+
+    <p class="tip">提示：上面记下的内容会自动放进「只记不回杂念箱」，本轮结束后再处理。</p>
+  </div>
+
+  <script>
+    const titleText = document.getElementById('titleText');
+    const subText = document.getElementById('subText');
+    const parkForm = document.getElementById('parkForm');
+    const noteInput = document.getElementById('noteInput');
+    const backBtn = document.getElementById('backBtn');
+    const zoneBtn = document.getElementById('zoneBtn');
+    const passBtn = document.getElementById('passBtn');
+
+    let countdown = 5;
+    let timer = null;
+
+    function fmt(sec) {
+      const s = Math.max(0, Math.floor(sec));
+      return `${String(Math.floor(s / 60)).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}`;
+    }
+
+    window.focusAPI.onOverlayShow((info) => {
+      titleText.textContent = `检测到手痒切到了【${info.matched}】`;
+      const timeStr = info.mode === 'flow' ? fmt(info.elapsedSeconds) : fmt(info.remainingSeconds);
+      subText.textContent = `当前事：${info.task} · 还剩 ${timeStr}。先停 5 秒看看冲动还在不在。`;
+      noteInput.value = '';
+
+      countdown = 5;
+      passBtn.disabled = true;
+      passBtn.classList.remove('ready');
+      passBtn.textContent = '等待 5 秒后可放行...';
+
+      clearInterval(timer);
+      timer = setInterval(() => {
+        countdown--;
+        if (countdown > 0) {
+          passBtn.textContent = `等待 ${countdown} 秒后可放行...`;
+        } else {
+          clearInterval(timer);
+          passBtn.disabled = false;
+          passBtn.classList.add('ready');
+          passBtn.textContent = '我真有急事，放行 30 秒';
+        }
+      }, 1000);
+    });
+
+    parkForm.addEventListener('submit', (e) => {
+      e.preventDefault();
+      clearInterval(timer);
+      window.focusAPI.overlayAction('resisted', { note: noteInput.value.trim() });
+    });
+
+    backBtn.addEventListener('click', () => {
+      clearInterval(timer);
+      window.focusAPI.overlayAction('resisted', {});
+    });
+
+    zoneBtn.addEventListener('click', () => {
+      clearInterval(timer);
+      window.focusAPI.overlayAction('zoneout', {});
+    });
+
+    passBtn.addEventListener('click', () => {
+      clearInterval(timer);
+      window.focusAPI.overlayAction('passed', { allowSeconds: 30 });
+    });
+  </script>
+</body>
+</html>

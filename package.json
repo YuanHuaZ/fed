@@ -1,0 +1,20 @@
+{
+  "name": "focus-anchor",
+  "version": "1.0.0",
+  "description": "定心 FocusAnchor — 抗切屏守卫、耐力训练与风景发呆桌面应用",
+  "main": "electron/main.js",
+  "scripts": {
+    "start": "electron ."
+  },
+  "keywords": [
+    "focus",
+    "anti-distraction",
+    "electron",
+    "pomodoro",
+    "mindfulness"
+  ],
+  "license": "MIT",
+  "devDependencies": {
+    "electron": "^45.8.2"
+  }
+}

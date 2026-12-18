@@ -1,0 +1,320 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline';" />
+  <style>
+    * { box-sizing: border-box; user-select: none; }
+    html, body {
+      margin: 0;
+      padding: 0;
+      background: transparent;
+      font-family: "PingFang SC", "Microsoft YaHei UI", "Segoe UI", sans-serif;
+      overflow: hidden;
+    }
+
+    .wrap {
+      padding: 6px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .capsule {
+      height: 44px;
+      border-radius: 22px;
+      background: rgba(15, 21, 30, 0.92);
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      box-shadow: 0 8px 22px rgba(0, 0, 0, 0.45);
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+      -webkit-app-region: drag;
+      opacity: 0.92;
+      transition: opacity 0.2s ease;
+    }
+
+    .capsule:hover { opacity: 1; }
+
+    .capsule-row {
+      flex: 1;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 0 8px 0 12px;
+      gap: 8px;
+    }
+
+    .status-group {
+      display: flex;
+      align-items: center;
+      gap: 7px;
+      min-width: 0;
+      flex: 1;
+    }
+
+    .dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: #5ba4ff;
+      flex-shrink: 0;
+    }
+    .dot.running { background: #45c486; box-shadow: 0 0 8px #45c486; }
+    .dot.warn { background: #e0a63b; box-shadow: 0 0 8px #e0a63b; }
+
+    .time {
+      font-family: "JetBrains Mono", "Consolas", monospace;
+      font-size: 14px;
+      font-weight: 700;
+      color: #f0f5fa;
+      font-variant-numeric: tabular-nums;
+      flex-shrink: 0;
+    }
+
+    .sub {
+      font-size: 11.5px;
+      color: #8fa0b5;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .sub.warn { color: #f6c46a; }
+    .sub.done { color: #6ae0a6; }
+
+    .actions {
+      display: flex;
+      align-items: center;
+      gap: 4px;
+      -webkit-app-region: no-drag;
+      flex-shrink: 0;
+    }
+
+    button {
+      height: 26px;
+      padding: 0 9px;
+      border-radius: 13px;
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      background: rgba(255, 255, 255, 0.06);
+      color: #dce6f2;
+      font-family: inherit;
+      font-size: 11.5px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+
+    button:hover {
+      background: rgba(91, 164, 255, 0.22);
+      border-color: #5ba4ff;
+    }
+
+    .btn-start {
+      background: rgba(69, 196, 134, 0.18);
+      border-color: rgba(69, 196, 134, 0.4);
+      color: #6ae0a6;
+      padding: 0 10px;
+    }
+
+    .btn-zone {
+      background: rgba(91, 164, 255, 0.16);
+      border-color: rgba(91, 164, 255, 0.36);
+      color: #8bc4ff;
+    }
+
+    .btn-close {
+      width: 24px;
+      padding: 0;
+      border-color: transparent;
+      background: transparent;
+      color: #8898aa;
+    }
+
+    .btn-close:hover {
+      background: rgba(240, 101, 101, 0.24);
+      border-color: transparent;
+      color: #ff8e8e;
+    }
+
+    .progress-track {
+      height: 2.5px;
+      background: rgba(255, 255, 255, 0.06);
+      width: 100%;
+    }
+
+    .progress-fill {
+      height: 100%;
+      width: 100%;
+      background: #5ba4ff;
+      transition: width 0.35s linear, background 0.25s ease;
+    }
+    .progress-fill.running { background: #45c486; }
+    .progress-fill.warn { background: #e0a63b; }
+
+    /* Expandable quick note bar */
+    .note-drawer {
+      display: none;
+      height: 42px;
+      border-radius: 14px;
+      background: rgba(15, 21, 30, 0.96);
+      border: 1px solid #5ba4ff;
+      box-shadow: 0 8px 20px rgba(0, 0, 0, 0.5);
+      padding: 0 8px 0 12px;
+      align-items: center;
+      gap: 8px;
+      -webkit-app-region: no-drag;
+    }
+
+    .note-drawer.open { display: flex; }
+
+    .note-drawer input {
+      flex: 1;
+      min-width: 0;
+      background: transparent;
+      border: none;
+      outline: none;
+      color: #eef4fb;
+      font-family: inherit;
+      font-size: 12.5px;
+      user-select: text;
+    }
+
+    .note-save-btn {
+      background: #3b8eea;
+      border-color: #3b8eea;
+      color: #fff;
+      padding: 0 12px;
+    }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <div class="capsule">
+      <div class="capsule-row">
+        <div class="status-group">
+          <span class="dot" id="dot"></span>
+          <span class="time" id="timeText">05:00</span>
+          <span class="sub" id="subText">· 5分钟耐力</span>
+        </div>
+        <div class="actions">
+          <button class="btn-start" id="btnStart" title="开始 / 暂停">▶</button>
+          <button id="btnMode" title="切换档位">5分</button>
+          <button class="btn-zone" id="btnZone" title="风景发呆模式">发呆</button>
+          <button id="btnNote" title="快速记一条杂念">记</button>
+          <button id="btnMain" title="打开大面板">面板</button>
+          <button class="btn-close" id="btnExit" title="彻底退出定心">✕</button>
+        </div>
+      </div>
+      <div class="progress-track">
+        <div class="progress-fill" id="progressFill"></div>
+      </div>
+    </div>
+
+    <form class="note-drawer" id="noteForm">
+      <input type="text" id="noteInput" maxlength="100" placeholder="记下分心念头，按回车暂存..." autocomplete="off" />
+      <button type="submit" class="note-save-btn">暂存</button>
+    </form>
+  </div>
+
+  <script>
+    const dot = document.getElementById('dot');
+    const timeText = document.getElementById('timeText');
+    const subText = document.getElementById('subText');
+    const progressFill = document.getElementById('progressFill');
+    const btnStart = document.getElementById('btnStart');
+    const btnMode = document.getElementById('btnMode');
+    const btnZone = document.getElementById('btnZone');
+    const btnNote = document.getElementById('btnNote');
+    const btnMain = document.getElementById('btnMain');
+    const btnExit = document.getElementById('btnExit');
+    const noteForm = document.getElementById('noteForm');
+    const noteInput = document.getElementById('noteInput');
+
+    const MODE_SHORT = { m3: '3分', m5: '5分', m8: '8分', m15: '15分', m25: '25分', flow: '正计', zoneout: '发呆' };
+
+    function fmt(sec) {
+      const s = Math.max(0, Math.floor(sec));
+      return `${String(Math.floor(s / 60)).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}`;
+    }
+
+    function render(st) {
+      if (!st) return;
+      btnStart.textContent = st.running ? '⏸' : '▶';
+      btnMode.textContent = MODE_SHORT[st.mode] || '5分';
+
+      const sec = (st.mode === 'flow' || st.mode === 'zoneout') ? st.elapsedSeconds : st.remainingSeconds;
+      timeText.textContent = fmt(sec);
+
+      let ratio = 1;
+      if (st.mode === 'flow') {
+        ratio = (st.elapsedSeconds % 60) / 60 || (st.elapsedSeconds > 0 ? 1 : 0);
+      } else if (st.totalSeconds > 0) {
+        ratio = Math.max(0, Math.min(1, st.remainingSeconds / st.totalSeconds));
+      }
+      progressFill.style.width = `${Math.round(ratio * 100)}%`;
+
+      const title = st.task || st.modeLabel || '专注';
+      dot.className = 'dot';
+      subText.className = 'sub';
+      progressFill.className = 'progress-fill';
+
+      if (st.strictFlashActive) {
+        dot.classList.add('warn');
+        subText.classList.add('warn');
+        progressFill.classList.add('warn');
+        subText.textContent = `· 已拦截【${st.matchedLabel}】`;
+      } else if (st.completedFlashActive) {
+        dot.classList.add('running');
+        subText.classList.add('done');
+        progressFill.classList.add('running');
+        subText.textContent = `· 完成 +${st.lastCompletedMins}分！`;
+      } else if (st.isIdleWarn) {
+        dot.classList.add('warn');
+        subText.classList.add('warn');
+        progressFill.classList.add('warn');
+        subText.textContent = '· 别低头拿手机哦';
+      } else if (st.running) {
+        dot.classList.add('running');
+        progressFill.classList.add('running');
+        subText.textContent = `· ${title} · 连${st.streak}`;
+      } else {
+        subText.textContent = `· ${title}`;
+      }
+    }
+
+    function toggleNoteDrawer(forceOpen) {
+      const open = typeof forceOpen === 'boolean' ? forceOpen : !noteForm.classList.contains('open');
+      noteForm.classList.toggle('open', open);
+      window.focusAPI.openQuickNoteWindow(open);
+      if (open) setTimeout(() => noteInput.focus(), 30);
+    }
+
+    btnStart.addEventListener('click', () => window.focusAPI.action('toggle_start'));
+    btnMode.addEventListener('click', () => window.focusAPI.action('cycle_mode'));
+    btnZone.addEventListener('click', () => {
+      window.focusAPI.action('select_mode', { mode: 'zoneout' });
+      window.focusAPI.showMain('zoneout');
+    });
+    btnNote.addEventListener('click', () => toggleNoteDrawer());
+    btnMain.addEventListener('click', () => window.focusAPI.showMain());
+    btnExit.addEventListener('click', () => window.focusAPI.quitApp());
+
+    noteForm.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const txt = noteInput.value.trim();
+      if (txt) {
+        await window.focusAPI.parkNote(txt);
+        noteInput.value = '';
+      }
+      toggleNoteDrawer(false);
+    });
+
+    noteInput.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape') toggleNoteDrawer(false);
+    });
+
+    window.focusAPI.getInitialState().then((res) => render(res.state));
+    window.focusAPI.onStateUpdate((payload) => render(payload.state));
+  </script>
+</body>
+</html>

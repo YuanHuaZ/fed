@@ -1,0 +1,8 @@
+node_modules/
+dist/
+out/
+*.log
+focus-data.json
+native/*.exe
+.DS_Store
+Thumbs.db

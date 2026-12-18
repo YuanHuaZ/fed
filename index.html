@@ -1,0 +1,289 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-theme="ink">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline';" />
+  <title>定心 FocusAnchor</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <!-- Sleek Header -->
+    <header class="topbar">
+      <div class="brand">
+        <span class="brand-dot" aria-hidden="true"></span>
+        <span class="brand-name">定心</span>
+        <span class="guard-pill" id="guardStatusPill" title="Windows 前台窗口守卫状态">连接中...</span>
+      </div>
+
+      <!-- Segmented 3-Tab Navigation -->
+      <nav class="nav-segment" role="tablist" aria-label="主导航">
+        <button class="nav-btn active" data-tab="focus" role="tab">专注</button>
+        <button class="nav-btn" data-tab="zoneout" role="tab">🌿 发呆</button>
+        <button class="nav-btn" data-tab="shield" role="tab">
+          守卫与记录
+          <span class="nav-dot hidden" id="navParkingDot">0</span>
+        </button>
+      </nav>
+
+      <div class="topbar-actions">
+        <button class="icon-btn" id="collapseToBarBtn" title="最小化主窗（保留置顶小条与白噪音）">➖</button>
+        <button class="icon-btn" id="themeToggleBtn" title="切换主题（深墨 / 暖纸）"><span id="themeIcon">🌙</span></button>
+        <button class="icon-btn" id="fullscreenBtn" title="沉浸全屏 (F)">⛶</button>
+        <button class="icon-btn exit-pill danger-hover" id="exitAppBtn" title="彻底退出定心与后台守卫">退出</button>
+      </div>
+    </header>
+
+    <!-- TAB 1: ZEN FOCUS VIEW -->
+    <main class="view-panel" id="tabFocus" aria-label="专注主舞台">
+      <!-- Compact Duration Pills -->
+      <div class="preset-strip" role="tablist" aria-label="时长档位">
+        <button class="preset-pill" data-mode="m3">3分 热身</button>
+        <button class="preset-pill active" data-mode="m5">5分 耐力</button>
+        <button class="preset-pill" data-mode="m8">8分 进阶</button>
+        <button class="preset-pill" data-mode="m15">15分 稳态</button>
+        <button class="preset-pill" data-mode="m25">25分 心流</button>
+        <button class="preset-pill" data-mode="flow">正计时</button>
+      </div>
+
+      <!-- Minimal Single-Task Anchor -->
+      <div class="anchor-row">
+        <input
+          type="text"
+          id="anchorInput"
+          maxlength="80"
+          placeholder="此刻只做一件事（哪怕专心打完这一局不切屏）..."
+          autocomplete="off"
+        />
+        <button class="pill-ghost-btn" id="quickParkToggleBtn" title="想到杂事/要回消息？先记下来别切屏 (D)">
+          🧠 记杂念
+        </button>
+      </div>
+
+      <!-- Inline Quick Capture Bar (Hidden by default) -->
+      <form class="quick-park-drawer hidden" id="inlineParkForm">
+        <input
+          type="text"
+          id="inlineParkInput"
+          maxlength="100"
+          placeholder="敲下脑中杂念（如：回微信、查资料），回车直接暂存..."
+          autocomplete="off"
+        />
+        <button type="submit" class="small-primary-btn">暂存</button>
+        <button type="button" class="mini-close-btn" id="closeInlineParkBtn" title="收起">✕</button>
+      </form>
+
+      <!-- Hero Timer Ring -->
+      <div class="timer-hero">
+        <div class="ring-wrap">
+          <svg class="progress-ring" viewBox="0 0 240 240" aria-hidden="true">
+            <defs>
+              <linearGradient id="ringGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+                <stop offset="0%" stop-color="var(--accent)" />
+                <stop offset="100%" stop-color="var(--success)" />
+              </linearGradient>
+            </defs>
+            <circle class="ring-bg" cx="120" cy="120" r="104"></circle>
+            <circle class="ring-fg" id="progressCircle" cx="120" cy="120" r="104"></circle>
+          </svg>
+          <div class="timer-center">
+            <div class="phase-tag" id="phaseTag">5分钟耐力 · 零切屏</div>
+            <div class="time-display" id="timeDisplay">05:00</div>
+            <div class="custom-mins-row" id="customMinsRow">
+              <button class="adj-btn" id="minus1Btn" title="减少1分钟">-1m</button>
+              <button class="adj-btn" id="plus1Btn" title="增加1分钟">+1m</button>
+              <button class="adj-btn" id="plus5Btn" title="增加5分钟">+5m</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="hero-metrics" id="shieldInfo">
+          <span>🔥 连击 <strong id="streakCountText">0</strong></span>
+          <span class="sep">·</span>
+          <span>🛡️ 抵御 <strong id="sessionResistedText">0</strong></span>
+          <span class="sep">·</span>
+          <span>⚡ 拦截 <strong id="sessionBlockedText">0</strong></span>
+        </div>
+      </div>
+
+      <!-- Primary Controls -->
+      <div class="timer-controls">
+        <button class="primary-btn" id="startPauseBtn">
+          <span id="startPauseIcon">▶</span>
+          <span id="startPauseText">开始专注</span>
+        </button>
+        <button class="secondary-btn" id="urgeZoneBtn" title="手痒想刷B站/抓手机？先盯风景发呆30秒 (Z)">
+          🌿 手痒先发呆 30s
+        </button>
+        <button class="ghost-btn" id="relapseBtn" title="没忍住摸了手机？点一下记录破功时刻">
+          📱 记破功
+        </button>
+        <button class="ghost-btn" id="finishEarlyBtn" style="display: none;" title="提前结算并记录">
+          ✓ 结算
+        </button>
+        <button class="ghost-btn" id="resetBtn" title="重置本轮">
+          ↺
+        </button>
+      </div>
+    </main>
+
+    <!-- TAB 2: FULL-BLEED SCENIC ZONE-OUT VIEW -->
+    <section class="view-panel hidden" id="tabZoneOut" aria-label="风景发呆模式">
+      <div class="zone-stage" id="zoneCanvasWrap">
+        <canvas id="zoneOutCanvas"></canvas>
+
+        <!-- Glass Floating Controls Top -->
+        <div class="zone-hud-top">
+          <div class="scene-chips" id="sceneChips">
+            <button class="glass-chip active" data-scene="ocean">🌅 落日海面</button>
+            <button class="glass-chip" data-scene="mountains">🏔️ 黛山雾霭</button>
+            <button class="glass-chip" data-scene="rainlake">🌧️ 雨夜湖畔</button>
+            <button class="glass-chip" data-scene="campfire">🔥 营火星空</button>
+            <button class="glass-chip" data-scene="halo">✨ 呼吸星尘</button>
+          </div>
+          <div class="zone-hud-right">
+            <button class="glass-chip" id="zoneMatchSoundBtn" title="播放匹配当前风景的环境白噪音">🎧 配音</button>
+            <button class="glass-chip" id="zoneSpeedBtn" title="切换画面流速">极慢</button>
+            <button class="glass-chip" id="zoneFullscreenBtn" title="全屏盯着发呆">⛶</button>
+            <span class="glass-pill" id="zoneTimerText">00:00</span>
+          </div>
+        </div>
+
+        <!-- Urge Surfing Banner (30s) -->
+        <div class="zone-urge-banner hidden" id="zoneUrgeBanner">
+          <span>🌿 冲动缓冲：<strong id="zoneUrgeCountdown">30</strong>s 后再决定</span>
+          <button class="small-primary-btn" id="zoneBackToFocusBtn">我稳住了，回去继续</button>
+        </div>
+
+        <!-- Bottom Caption & Return -->
+        <div class="zone-hud-bottom">
+          <span class="zone-overlay-hint" id="zoneOverlayHint">落日洒在慢海面上 · 放空视线，不追赶时间</span>
+          <button class="glass-action-btn" id="returnFocusBtn">← 回到专注</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 3: SHIELD, NOTES & INSIGHTS -->
+    <section class="view-panel hidden" id="tabShield" aria-label="守卫与记录">
+      <div class="shield-grid">
+        <!-- Left Column: Guardrail + Stats -->
+        <div class="shield-col">
+          <div class="sub-card">
+            <div class="card-head">
+              <h2>🛡️ Windows 防切屏守卫</h2>
+              <select id="guardModeSelect" class="compact-select" aria-label="拦截力度">
+                <option value="cooling">5秒冷静遮罩</option>
+                <option value="strict">强力自动拉回</option>
+                <option value="log_only">仅记录不弹窗</option>
+              </select>
+            </div>
+            <div class="blacklist-chips" id="blacklistChips"></div>
+            <form class="quick-add-form" id="blacklistForm">
+              <input type="text" id="blacklistInput" maxlength="40" placeholder="新增拦截词（如：知乎、微博...）" autocomplete="off" />
+              <button type="submit" class="small-primary-btn">添加</button>
+            </form>
+            <div class="guard-toggles">
+              <label class="switch-label">
+                <input type="checkbox" id="idleCheckToggle" checked />
+                <span>静默 <input type="number" id="idleSecondsInput" min="15" max="300" step="5" value="45" class="inline-num" /> 秒防摸手机提醒</span>
+              </label>
+              <label class="switch-label">
+                <input type="checkbox" id="floatingBarCheckbox" checked />
+                <span>常驻顶置小条</span>
+              </label>
+            </div>
+          </div>
+
+          <div class="sub-card">
+            <div class="card-head">
+              <h2>📊 耐力成长战绩</h2>
+              <div class="goal-edit-wrap">
+                <span>目标</span>
+                <input type="number" id="dailyGoalInput" min="10" max="600" step="10" value="60" />
+                <span>分</span>
+              </div>
+            </div>
+            <div class="stats-grid">
+              <div class="stat-box"><div class="stat-value" id="statMinutes">0</div><div class="stat-label">今日(分)</div></div>
+              <div class="stat-box"><div class="stat-value" id="statResisted">0</div><div class="stat-label">抵御切屏</div></div>
+              <div class="stat-box"><div class="stat-value" id="statBlocked">0</div><div class="stat-label">拦截次数</div></div>
+              <div class="stat-box"><div class="stat-value" id="statAvgRelapse">-</div><div class="stat-label">破功均值</div></div>
+            </div>
+            <div class="goal-track"><div class="goal-fill" id="goalFill"></div></div>
+            <div class="history-bars" id="historyBars"></div>
+          </div>
+        </div>
+
+        <!-- Right Column: Parking + Micro Tasks -->
+        <div class="shield-col">
+          <div class="sub-card">
+            <div class="card-head">
+              <h2>🧠 只记不回杂念箱</h2>
+              <span class="badge" id="parkingCountBadge">0</span>
+            </div>
+            <form class="quick-add-form" id="parkingForm">
+              <input type="text" id="parkingInput" maxlength="100" placeholder="想到要回消息/查资料，先丢进这里..." autocomplete="off" />
+              <button type="submit" class="small-primary-btn">暂存</button>
+            </form>
+            <ul class="item-list" id="parkingList"></ul>
+          </div>
+
+          <div class="sub-card">
+            <div class="card-head">
+              <h2>🎯 今日小步清单</h2>
+              <span class="badge" id="taskCountBadge">0</span>
+            </div>
+            <form class="quick-add-form" id="taskForm">
+              <input type="text" id="taskInput" maxlength="80" placeholder="拆成 5~15 分钟小任务，点击设为锚点..." autocomplete="off" />
+              <button type="submit" class="small-primary-btn">添加</button>
+            </form>
+            <ul class="item-list" id="taskList"></ul>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Slim Bottom Soundscape Dock (Always Accessible) -->
+    <footer class="sound-dock">
+      <div class="sound-chips" id="soundChips">
+        <button class="chip active" data-sound="none">🔇 静音</button>
+        <button class="chip" data-sound="ocean">🌊 海浪</button>
+        <button class="chip" data-sound="rain">🌧️ 细雨</button>
+        <button class="chip" data-sound="fire">🔥 炉火</button>
+        <button class="chip" data-sound="brown">🌌 棕噪</button>
+        <button class="chip" data-sound="binaural">🧠 α波</button>
+      </div>
+      <div class="dock-right">
+        <input type="range" id="volumeSlider" min="0" max="100" value="35" aria-label="环境音音量" />
+        <span class="dock-hint" title="点窗口 × 自动切为顶置小条后台运行；彻底退出请点悬浮条 × 或顶部 ⏻">点 × 转顶置条</span>
+      </div>
+    </footer>
+  </div>
+
+  <!-- Completion Modal -->
+  <div class="modal-backdrop hidden" id="completeModal" role="dialog" aria-modal="true" aria-labelledby="completeTitle">
+    <div class="modal-card">
+      <div class="complete-emoji">✨</div>
+      <h3 id="completeTitle">这轮稳住了！</h3>
+      <p class="impulse-sub" id="completeSummary">你刚刚完成了 5 分钟零切屏专注。</p>
+      <div class="complete-parking-preview hidden" id="completeParkingPreview">
+        <h4>刚才暂存的杂念：</h4>
+        <ul id="completeParkingList"></ul>
+      </div>
+      <div class="modal-actions">
+        <button class="primary-btn" id="completeZoneBtn">🌿 去看风景发呆回血</button>
+        <button class="secondary-btn" id="nextRoundBtn">🔥 继续下一轮</button>
+        <button class="ghost-btn" id="closeCompleteBtn">关闭</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast -->
+  <div class="toast hidden" id="toastBanner" role="status" aria-live="polite"></div>
+
+  <script src="audio.js"></script>
+  <script src="zoneout.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
